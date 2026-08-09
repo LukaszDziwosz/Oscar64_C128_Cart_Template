@@ -1,0 +1,96 @@
+// The C128 cartridge reset vector is at $8000, so the runtime startup code
+// must be emitted into the ROM image rather than the default RAM startup area.
+#pragma section(startup, 0)
+#pragma region(startup, 0x8000, 0x8080, , 0, { startup })
+#pragma region(main, 0x1d00, 0x8000, , , { bss, stack, heap, lowcode })
+
+#include <c128/vdc.h>
+
+enum
+{
+	VDC_WIDTH = 80,
+	VDC_HEIGHT = 25,
+	VDC_TEXT_RAM = 0x0000,
+	VDC_ATTR_RAM = 0x0800,
+	VDC_SPACE = 0x20,
+	VDC_CYAN = 7
+};
+
+static char pet_to_screen(char value)
+{
+	if (value > 63 && value < 96)
+		return value - 64;
+	if (value > 95 && value < 128)
+		return value - 32;
+	return value;
+}
+
+static void select_80_columns(void)
+{
+	if (*(volatile char *)0x00d7 < 128)
+	{
+		__asm
+		{
+			jsr $ff5f
+		};
+	}
+}
+
+static void initialize_vdc_80x25(void)
+{
+	// A cartridge is entered before the normal C128 desktop has configured
+	// the VDC, so establish the standard PAL 80x25 text layout ourselves.
+	vdc_reg_write(VDCR_HSTART, 0x80);
+	vdc_reg_write(VDCR_DISP_ADDRH, 0x00);
+	vdc_reg_write(VDCR_DISP_ADDRL, 0x00);
+	vdc_reg_write(VDCR_ATTR_ADDRH, 0x08);
+	vdc_reg_write(VDCR_ATTR_ADDRL, 0x00);
+	vdc_reg_write(VDCR_CHAR_ADDRH, 0x20);
+	vdc_reg_write(VDCR_HTOTAL, 0x7f);
+	vdc_reg_write(VDCR_VTOTAL, 0x26);
+	vdc_reg_write(VDCR_VADJUST, 0xe0);
+	vdc_reg_write(VDCR_VDISPLAY, 0x19);
+	vdc_reg_write(VDCR_VSYNC, 0x20);
+	vdc_reg_write(VDCR_LACE, 0xfc);
+	vdc_reg_write(VDCR_CSIZE, 0xe7);
+	vdc_reg_write(VDCR_REFRESH, 0x7e);
+	vdc_reg_write(VDCR_COLOR, 0x00);
+	vdc_reg_write(VDCR_HSTART, 0x7d);
+}
+
+static void vdc_clear(char attribute)
+{
+	vdc_mem_addr(VDC_TEXT_RAM);
+	for (unsigned i = 0; i < VDC_WIDTH * VDC_HEIGHT; ++i)
+		vdc_mem_write(VDC_SPACE);
+
+	vdc_mem_addr(VDC_ATTR_RAM);
+	for (unsigned i = 0; i < VDC_WIDTH * VDC_HEIGHT; ++i)
+		vdc_mem_write(attribute);
+}
+
+static void vdc_print(char x, char y, const char *text, char attribute)
+{
+	unsigned address = VDC_TEXT_RAM + (unsigned)y * VDC_WIDTH + x;
+	unsigned length = 0;
+
+	vdc_mem_addr(address);
+	while (text[length])
+		vdc_mem_write(pet_to_screen(text[length++]));
+
+	vdc_mem_addr(VDC_ATTR_RAM + address);
+	while (length--)
+		vdc_mem_write(attribute);
+}
+
+int main(void)
+{
+	select_80_columns();
+	initialize_vdc_80x25();
+	vdc_clear(VDC_CYAN);
+	vdc_print(23, 11, "HELLO, WORLD!", VDC_CYAN);
+	vdc_print(13, 13, "C128 32 KB OSCAR64 CARTRIDGE", VDC_CYAN);
+
+	while (true)
+		;
+}

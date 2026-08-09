@@ -1,0 +1,38 @@
+diff --git a/include/crt.c b/include/crt.c
+index f3c4073..df9210c 100644
+--- a/include/crt.c
++++ b/include/crt.c
+@@ -175,15 +175,30 @@ w0:
+ #if defined(__C128__)
+ 		jmp $800a
+ 		jmp $800a
+-		byt 0xff
++		// Start directly through the cartridge cold-start vector.  Values
++		// above $01 invoke the BASIC cold-start path, which is only suitable
++		// for cartridges that install and run a BASIC program themselves.
++		byt 0x01
+ 		byt 0x43
+ 		byt 0x42
+ 		byt 0x4d
+ 
+-		// immediately turn off interrupts, SR is kind of random here
+-		
++		// A C128 cartridge is entered before the normal system startup has
++		// configured RAM, I/O and the KERNAL vectors.  Establish the normal
++		// cartridge map before the generic runtime clears BSS or zero page.
+ 		sei
++		ldx #$ff
++		txs
+ 		cld
++		lda #$e3
++		sta $01
++		lda #$37
++		sta $00
++		lda #$0a
++		sta $ff00
++		jsr $ff8a
++		jsr $ff84
++		jsr $ff81
+ #else
+ 		byt	0x09
+ 		byt	0x80
