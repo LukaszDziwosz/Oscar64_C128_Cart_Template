@@ -39,6 +39,13 @@ default startup placement is RAM. The sample preserves the active display mode:
 it writes to the VIC 40-column screen when `$D7` bit 7 is clear, or initializes
 and writes to the VDC 80-column screen when that bit is set.
 
+## Current file-manager slice
+
+The cartridge currently reads device 8's `$` directory through
+`c64/kernalio.h` and displays the volume title, file block counts, and up to 16
+entries. It is read-only for now; device selection, keyboard navigation, file
+launching, and REU-backed caching are the next layers.
+
 To update Oscar64 later, move the submodule to the newest upstream `main` commit and record the new submodule revision:
 
 ```sh
