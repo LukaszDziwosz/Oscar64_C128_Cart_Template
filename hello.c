@@ -12,6 +12,10 @@ enum
 	VDC_HEIGHT = 25,
 	VDC_TEXT_RAM = 0x0000,
 	VDC_ATTR_RAM = 0x0800,
+	VIC_WIDTH = 40,
+	VIC_HEIGHT = 25,
+	VIC_TEXT_RAM = 0x0400,
+	VIC_COLOR_RAM = 0xd800,
 	VDC_SPACE = 0x20,
 	VDC_CYAN = 7
 };
@@ -25,15 +29,12 @@ static char pet_to_screen(char value)
 	return value;
 }
 
-static void select_80_columns(void)
+static char is_80_columns(void)
 {
-	if (*(volatile char *)0x00d7 < 128)
-	{
-		__asm
-		{
-			jsr $ff5f
-		};
-	}
+	// C128 KERNAL screen flag: bit 7 is set when the 80-column VDC screen
+	// is active.  Deliberately do not call $FF5F here: that would force 80
+	// columns and defeat the user's current display choice.
+	return (*(volatile unsigned char *)0x00d7 & 0x80) != 0;
 }
 
 static void initialize_vdc_80x25(void)
@@ -83,13 +84,46 @@ static void vdc_print(char x, char y, const char *text, char attribute)
 		vdc_mem_write(attribute);
 }
 
+static void vic_clear(char attribute)
+{
+	volatile char *screen = (volatile char *)VIC_TEXT_RAM;
+	volatile char *color = (volatile char *)VIC_COLOR_RAM;
+
+	for (unsigned i = 0; i < VIC_WIDTH * VIC_HEIGHT; ++i)
+	{
+		screen[i] = VDC_SPACE;
+		color[i] = attribute;
+	}
+}
+
+static void vic_print(char x, char y, const char *text, char attribute)
+{
+	volatile char *screen = (volatile char *)VIC_TEXT_RAM;
+	volatile char *color = (volatile char *)VIC_COLOR_RAM;
+	unsigned address = (unsigned)y * VIC_WIDTH + x;
+
+	while (*text)
+	{
+		screen[address] = pet_to_screen(*text++);
+		color[address++] = attribute;
+	}
+}
+
 int main(void)
 {
-	select_80_columns();
-	initialize_vdc_80x25();
-	vdc_clear(VDC_CYAN);
-	vdc_print(23, 11, "HELLO, WORLD!", VDC_CYAN);
-	vdc_print(13, 13, "C128 32 KB OSCAR64 CARTRIDGE", VDC_CYAN);
+	if (is_80_columns())
+	{
+		initialize_vdc_80x25();
+		vdc_clear(VDC_CYAN);
+		vdc_print(33, 11, "HELLO, WORLD!", VDC_CYAN);
+		vdc_print(23, 13, "C128 32 KB OSCAR64 CARTRIDGE", VDC_CYAN);
+	}
+	else
+	{
+		vic_clear(VDC_CYAN);
+		vic_print(13, 11, "HELLO, WORLD!", VDC_CYAN);
+		vic_print(3, 13, "C128 32 KB OSCAR64 CARTRIDGE", VDC_CYAN);
+	}
 
 	while (true)
 		;

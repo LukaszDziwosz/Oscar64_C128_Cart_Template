@@ -1,8 +1,8 @@
 diff --git a/include/crt.c b/include/crt.c
-index f3c4073..df9210c 100644
+index f3c4073..c9b9bbf 100644
 --- a/include/crt.c
 +++ b/include/crt.c
-@@ -175,15 +175,30 @@ w0:
+@@ -175,15 +175,40 @@ w0:
  #if defined(__C128__)
  		jmp $800a
  		jmp $800a
@@ -28,7 +28,17 @@ index f3c4073..df9210c 100644
 +		sta $01
 +		lda #$37
 +		sta $00
++		// Preserve the ROM source selected by reset: internal Function ROM
++		// uses MMU MID bits 01, while an expansion-port cartridge uses 10.
++		lda $ff00
++		and #$0c
++		cmp #$04
++		beq crt_internal_rom
 +		lda #$0a
++		bne crt_set_rom
++crt_internal_rom:
++		lda #$06
++crt_set_rom:
 +		sta $ff00
 +		jsr $ff8a
 +		jsr $ff84

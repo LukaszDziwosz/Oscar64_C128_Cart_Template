@@ -26,11 +26,18 @@ make
 
 The resulting image is `build/hello-c128-32k.crt`. The build invokes Oscar64 with `-tm=c128 -tf=crt32`, its C128-only generic 32 KB cartridge format.
 
+It also produces `build/hello-c128-32k.bin`: a headerless 32 KB EPROM image
+for a 27C256, ordered as the cartridge's `$8000-$BFFF` ROM followed by its
+`$C000-$FFFF` ROM. Use `make eprom` to build only this image (and its CRT
+prerequisite). The same image can be used as either an external cartridge or
+the C128 internal Function ROM; for the latter, test with
+`x128 -intfunc 1 -intfrom build/hello-c128-32k.bin`.
+
 `hello.c` places Oscar64's `startup` section at `$8000` in the cartridge ROM.
 This is essential: the C128 cartridge reset vectors execute from ROM, while the
-default startup placement is RAM. The sample also initializes the standard
-80-column VDC text display directly, because a cartridge starts before the
-normal C128 screen setup.
+default startup placement is RAM. The sample preserves the active display mode:
+it writes to the VIC 40-column screen when `$D7` bit 7 is clear, or initializes
+and writes to the VDC 80-column screen when that bit is set.
 
 To update Oscar64 later, move the submodule to the newest upstream `main` commit and record the new submodule revision:
 
@@ -42,4 +49,4 @@ git add tools/oscar64
 
 ## Temporary Oscar64 compatibility patch
 
-`patches/oscar64-c128-crt-autostart.patch` is applied automatically before Oscar64 is built. It changes the C128 CRT startup ID from `$ff` (BASIC cold start) to `$01` (direct cartridge cold start) and establishes the required C128 cartridge/KERNAL environment before Oscar64's generic runtime runs. Remove it once the equivalent change lands upstream.
+`patches/oscar64-c128-crt-autostart.patch` is applied automatically before Oscar64 is built. It changes the C128 CRT startup ID from `$ff` (BASIC cold start) to `$01` (direct cartridge cold start), establishes the required C128 cartridge/KERNAL environment, and preserves the reset-selected internal/external ROM mapping before Oscar64's generic runtime runs. Remove it once the equivalent change lands upstream.
