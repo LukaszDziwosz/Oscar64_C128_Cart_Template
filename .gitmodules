@@ -1,4 +1,0 @@
-[submodule "tools/oscar64"]
-	path = tools/oscar64
-	url = https://github.com/drmortalwombat/oscar64.git
-	branch = main

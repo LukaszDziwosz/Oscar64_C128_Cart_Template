@@ -2,21 +2,10 @@
 
 This project builds a generic 32 KB C128 cartridge image from `hello.c`.
 
-The build requires CMake, Ninja, and a C++17 compiler. It installs the locally
-built compiler under `build/oscar64/install/`, alongside Oscar64's runtime
-includes, before compiling the cartridge.
-
-Oscar64 is included as a Git submodule that tracks its `main` branch, rather than an Oscar64 release archive. Clone this repository with submodules enabled:
-
-```sh
-git clone --recurse-submodules <repository-url>
-```
-
-If it was cloned without submodules, initialise the compiler source first:
-
-```sh
-git submodule update --init --recursive
-```
+It is built with the `c128cart` branch of the shared Oscar64 clone, checked out
+as a git worktree at `~/Developer/oscar64-c128cart` (override with
+`make OSCAR64_CART_HOME=...` or `make OSCAR64=...`). That branch is upstream
+`main` plus one commit with the C128 cartridge cold-start fix described below.
 
 Build the cartridge with:
 
@@ -39,14 +28,20 @@ default startup placement is RAM. The sample preserves the active display mode:
 it writes to the VIC 40-column screen when `$D7` bit 7 is clear, or initializes
 and writes to the VDC 80-column screen when that bit is set.
 
-To update Oscar64 later, move the submodule to the newest upstream `main` commit and record the new submodule revision:
+To update Oscar64 later, refresh upstream once in the shared clone, then rebase
+the cartridge branch and rebuild the compiler:
 
 ```sh
-git -C tools/oscar64 checkout main
-git -C tools/oscar64 pull --ff-only origin main
-git add tools/oscar64
+git -C ~/Developer/oscar64 fetch origin
+git -C ~/Developer/oscar64-c128cart rebase origin/main
+make -C ~/Developer/oscar64-c128cart/make compiler
 ```
 
-## Temporary Oscar64 compatibility patch
+## C128 cartridge cold-start fix
 
-`patches/oscar64-c128-crt-autostart.patch` is applied automatically before Oscar64 is built. It changes the C128 CRT startup ID from `$ff` (BASIC cold start) to `$01` (direct cartridge cold start), establishes the required C128 cartridge/KERNAL environment, and preserves the reset-selected internal/external ROM mapping before Oscar64's generic runtime runs. Remove it once the equivalent change lands upstream.
+The `c128cart` branch changes Oscar64's `include/crt.c` for C128 CRT targets.
+Upstream already uses the `$01` (direct cartridge cold start) ID unless
+`OSCAR_C128_CRT_BASIC` is defined. The branch additionally resets the stack,
+establishes the C128 cartridge/KERNAL environment and preserves the
+reset-selected internal/external ROM mapping before Oscar64's generic runtime
+runs. Drop the branch once the equivalent change lands upstream.
