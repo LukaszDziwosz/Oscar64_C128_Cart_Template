@@ -15,7 +15,7 @@ eprom: $(BIN)
 
 $(CRT): hello.c
 	mkdir -p $(BUILD_DIR)
-	$(OSCAR64) -tm=c128 -tf=crt32 -cname="C128 Hello World" -o=$@ $<
+	$(OSCAR64) -tm=c128 -tf=crt32 -dOSCAR_C128_CRT_BASIC -cname="C128 Hello World" -o=$@ $<
 
 # A C128 CRT32 contains a 64-byte CRT header and two 16-byte CHIP headers.
 # Concatenate the two 16 KB CHIP payloads in CPU-address order for a 27C256.

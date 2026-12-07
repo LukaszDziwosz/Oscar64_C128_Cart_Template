@@ -37,26 +37,19 @@ static char is_80_columns(void)
 	return (*(volatile unsigned char *)0x00d7 & 0x80) != 0;
 }
 
-static void initialize_vdc_80x25(void)
+static void wait_key(void)
 {
-	// A cartridge is entered before the normal C128 desktop has configured
-	// the VDC, so establish the standard PAL 80x25 text layout ourselves.
-	vdc_reg_write(VDCR_HSTART, 0x80);
-	vdc_reg_write(VDCR_DISP_ADDRH, 0x00);
-	vdc_reg_write(VDCR_DISP_ADDRL, 0x00);
-	vdc_reg_write(VDCR_ATTR_ADDRH, 0x08);
-	vdc_reg_write(VDCR_ATTR_ADDRL, 0x00);
-	vdc_reg_write(VDCR_CHAR_ADDRH, 0x20);
-	vdc_reg_write(VDCR_HTOTAL, 0x7f);
-	vdc_reg_write(VDCR_VTOTAL, 0x26);
-	vdc_reg_write(VDCR_VADJUST, 0xe0);
-	vdc_reg_write(VDCR_VDISPLAY, 0x19);
-	vdc_reg_write(VDCR_VSYNC, 0x20);
-	vdc_reg_write(VDCR_LACE, 0xfc);
-	vdc_reg_write(VDCR_CSIZE, 0xe7);
-	vdc_reg_write(VDCR_REFRESH, 0x7e);
-	vdc_reg_write(VDCR_COLOR, 0x00);
-	vdc_reg_write(VDCR_HSTART, 0x7d);
+	// The cartridge runs with the KERNAL mapped at $C000-$FFFF and the
+	// KERNAL IRQ scanning the keyboard, so GETIN can be called directly.
+	char key;
+	do
+	{
+		key = __asm
+		{
+			jsr $ffe4
+			sta accu
+		};
+	} while (!key);
 }
 
 static void vdc_clear(char attribute)
@@ -111,20 +104,25 @@ static void vic_print(char x, char y, const char *text, char attribute)
 
 int main(void)
 {
+	// The cartridge is started after the BASIC cold start (ID byte $FF, see
+	// the Makefile), so the KERNAL has already set up both video chips.
 	if (is_80_columns())
 	{
-		initialize_vdc_80x25();
 		vdc_clear(VDC_CYAN);
 		vdc_print(33, 11, "HELLO, WORLD!", VDC_CYAN);
-		vdc_print(23, 13, "C128 32 KB OSCAR64 CARTRIDGE", VDC_CYAN);
+		vdc_print(26, 13, "C128 32 KB OSCAR64 CARTRIDGE", VDC_CYAN);
+		vdc_print(25, 16, "PRESS A KEY TO RETURN TO BASIC", VDC_CYAN);
 	}
 	else
 	{
 		vic_clear(VDC_CYAN);
 		vic_print(13, 11, "HELLO, WORLD!", VDC_CYAN);
-		vic_print(3, 13, "C128 32 KB OSCAR64 CARTRIDGE", VDC_CYAN);
+		vic_print(6, 13, "C128 32 KB OSCAR64 CARTRIDGE", VDC_CYAN);
+		vic_print(5, 16, "PRESS A KEY TO RETURN TO BASIC", VDC_CYAN);
 	}
 
-	while (true)
-		;
+	wait_key();
+
+	// Returning from main (or calling exit) goes back to BASIC.
+	return 0;
 }
